@@ -1,0 +1,50 @@
+import { Routes } from '@angular/router';
+import { adminGuard } from './core/admin.guard';
+
+export const routes: Routes = [
+  {
+    path: 'login',
+    title: 'Admin sign in · Receipts.online',
+    loadComponent: () => import('./features/login/login').then((m) => m.AdminLoginPage),
+  },
+  {
+    path: '',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./layouts/shell/shell').then((m) => m.AdminShellComponent),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'overview' },
+      {
+        path: 'overview',
+        title: 'Overview · Receipts.online Admin',
+        loadComponent: () => import('./features/overview/overview').then((m) => m.AdminOverviewPage),
+      },
+      {
+        path: 'users',
+        title: 'Users · Receipts.online Admin',
+        loadComponent: () => import('./features/users/users').then((m) => m.AdminUsersPage),
+      },
+      {
+        path: 'users/:id',
+        title: 'User · Receipts.online Admin',
+        loadComponent: () => import('./features/users/user-detail').then((m) => m.AdminUserDetailPage),
+      },
+      {
+        path: 'invoices',
+        title: 'Invoices · Receipts.online Admin',
+        loadComponent: () => import('./features/invoices/invoices').then((m) => m.AdminInvoicesPage),
+      },
+      {
+        path: 'payments',
+        title: 'Payments · Receipts.online Admin',
+        loadComponent: () => import('./features/payments/payments').then((m) => m.AdminPaymentsPage),
+      },
+      {
+        path: 'audit',
+        title: 'Audit log · Receipts.online Admin',
+        loadComponent: () => import('./features/audit/audit').then((m) => m.AdminAuditPage),
+      },
+      { path: '**', redirectTo: 'overview' },
+    ],
+  },
+  { path: '**', redirectTo: '' },
+];

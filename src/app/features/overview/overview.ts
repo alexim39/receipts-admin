@@ -1,0 +1,413 @@
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { AdminApiService } from '../../core/api.service';
+import {
+  acquisitionBadgeClass,
+  acquisitionLabel,
+  apiErrorMessage,
+  formatDate,
+  formatMoney,
+  planBadgeClass,
+  planLabel,
+} from '../../core/format.utils';
+import { AcquisitionInfo, AdminOverview, AdminUser } from '../../core/models';
+
+@Component({
+  selector: 'app-admin-overview',
+  standalone: true,
+  imports: [RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="topbar">
+      <div>
+        <h1>Overview</h1>
+        <p class="sub">Live snapshot of Receipts.online — users, plans, invoices, payments and where signups come from.</p>
+      </div>
+      <button class="btn btn-sm" type="button" [disabled]="loading()" (click)="load()">{{ loading() ? 'Refreshing…' : 'Refresh' }}</button>
+    </div>
+
+    @if (loading() && !data()) {
+      <div class="card"><div class="boot">Loading overview…</div></div>
+    }
+
+    @if (error()) {
+      <div class="card">
+        <h2>We couldn't load the overview</h2>
+        <p class="muted">{{ error() }}</p>
+        <button class="btn" type="button" (click)="load()">Retry</button>
+      </div>
+    }
+
+    @if (data(); as d) {
+      <div class="stat-grid">
+        <div class="stat accent">
+          <div class="label">Est. monthly revenue</div>
+          <div class="value">{{ money(d.revenue.mrrMinor, d.revenue.currency) }}</div>
+          <div class="sub">{{ d.users.payingSubscribers }} paying subscriber{{ d.users.payingSubscribers === 1 ? '' : 's' }} · list price</div>
+        </div>
+        <div class="stat">
+          <div class="label">Users</div>
+          <div class="value">{{ d.users.total }}</div>
+          <div class="sub">{{ d.users.verified }} verified · {{ d.users.new30d }} new in 30 days</div>
+        </div>
+        <div class="stat">
+          <div class="label">Active Pro trials</div>
+          <div class="value">{{ d.users.activeTrials }}</div>
+          <div class="sub">{{ d.users.trialUsed }} trials started all-time</div>
+        </div>
+        <div class="stat">
+          <div class="label">Invoices issued</div>
+          <div class="value">{{ d.invoices.total }}</div>
+          <div class="sub">{{ d.invoices.last30d }} in the last 30 days</div>
+        </div>
+        <div class="stat">
+          <div class="label">Billed all-time</div>
+          <div class="value">{{ money(d.invoices.totalBilledMinor) }}</div>
+          <div class="sub">{{ d.invoices.paid }} paid · {{ d.invoices.partial }} partial · {{ d.invoices.unpaid }} unpaid</div>
+        </div>
+        <div class="stat">
+          <div class="label">Collected</div>
+          <div class="value">{{ money(d.invoices.totalCollectedMinor) }}</div>
+          <div class="sub">{{ money(d.invoices.outstandingMinor) }} still owed</div>
+        </div>
+        <div class="stat">
+          <div class="label">Reminders sent (30d)</div>
+          <div class="value">{{ d.reminders.email30d + d.reminders.sms30d }}</div>
+          <div class="sub">{{ d.reminders.email30d }} email · {{ d.reminders.sms30d }} SMS</div>
+        </div>
+        <div class="stat" [class.warn]="d.onlinePayments.openFlags > 0">
+          <div class="label">Online payments (net)</div>
+          <div class="value">{{ money(d.onlinePayments.netMinor) }}</div>
+          <div class="sub">
+            {{ d.onlinePayments.paymentsCount }} paid · {{ money(d.onlinePayments.estimatedFeesMinor) }} fees ·
+            {{ d.onlinePayments.openFlags }} flagged
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <!-- ============ Signup attribution ============ -->
+          <div class="card">
+            <h2>Where signups come from</h2>
+            <div class="kv" style="margin-bottom: 12px">
+              <div class="kv-item"><div class="k">Attributed signups</div><div class="v">{{ d.acquisition.attributed }}</div></div>
+              <div class="kv-item"><div class="k">Receipt referrals</div><div class="v">{{ d.acquisition.receiptReferrals }}</div></div>
+              <div class="kv-item"><div class="k">Campaign links</div><div class="v">{{ d.acquisition.campaignReferrals }}</div></div>
+              <div class="kv-item"><div class="k">Attributed visits</div><div class="v">{{ d.acquisition.visits30d }} <span class="muted small">/ {{ d.acquisition.visits }} all-time</span></div></div>
+              <div class="kv-item"><div class="k">Visit → signup</div><div class="v">{{ convRate(d.acquisition.visits, d.acquisition.attributed) }}</div></div>
+              <div class="kv-item"><div class="k">Attributed paying</div><div class="v">{{ d.acquisition.paying }}</div></div>
+            </div>
+
+            <h3 class="sub-h">Top referring businesses <span class="muted small">· from receipt-link footers</span></h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Business</th><th class="num">Visits</th><th class="num">Signups</th><th class="num">Verified</th><th class="num">Paying</th></tr>
+                </thead>
+                <tbody>
+                  @for (r of d.acquisition.topReferrers; track r.userId) {
+                    <tr>
+                      <td><a [routerLink]="['/users', r.userId]">{{ r.businessName || 'Business' }}</a></td>
+                      <td class="num">{{ r.visits }}</td>
+                      <td class="num">{{ r.signups }}</td>
+                      <td class="num">{{ r.verified }}</td>
+                      <td class="num">{{ r.paying }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="5" class="empty">No receipt-link referrals yet.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <h3 class="sub-h">Top campaign links</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Campaign ref</th><th class="num">Visits</th><th class="num">Signups</th><th class="num">Verified</th><th class="num">Paying</th></tr>
+                </thead>
+                <tbody>
+                  @for (c of d.acquisition.topCampaigns; track c.ref) {
+                    <tr>
+                      <td class="mono">{{ c.ref }}</td>
+                      <td class="num">{{ c.visits }}</td>
+                      <td class="num">{{ c.signups }}</td>
+                      <td class="num">{{ c.verified }}</td>
+                      <td class="num">{{ c.paying }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="5" class="empty">No campaign links yet.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <h3 class="sub-h">UTM sources</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Source</th><th class="num">Visits</th><th class="num">Signups</th><th class="num">Verified</th><th class="num">Paying</th></tr>
+                </thead>
+                <tbody>
+                  @for (u of d.acquisition.topUtmSources; track u.source) {
+                    <tr>
+                      <td class="mono">{{ u.source }}</td>
+                      <td class="num">{{ u.visits }}</td>
+                      <td class="num">{{ u.signups }}</td>
+                      <td class="num">{{ u.verified }}</td>
+                      <td class="num">{{ u.paying }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="5" class="empty">No UTM traffic yet.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="hint" style="margin-top: 10px">
+              Free-plan public receipts link their footer to <span class="mono">/?ref=&lt;slug&gt;</span>. Use
+              <span class="mono">/?ref=instagram</span> or <span class="mono">?utm_source=…</span> on campaign links.
+            </p>
+          </div>
+
+          <!-- ============ Recent signups ============ -->
+          <div class="card">
+            <h2>Recent signups <span class="count">· latest 8</span></h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>User</th><th>Business</th><th>Came from</th><th>Plan</th><th class="num">Joined</th></tr>
+                </thead>
+                <tbody>
+                  @for (u of d.recentUsers; track u.id) {
+                    <tr>
+                      <td>
+                        <a [routerLink]="['/users', u.id]">{{ u.fullName }}</a>
+                        <div class="muted small">{{ u.phone }}@if (u.email) { · {{ u.email }} }</div>
+                      </td>
+                      <td>{{ u.businessName || '—' }}</td>
+                      <td><span [class]="acqClass(u.acquisition)" [title]="acqLabel(u.acquisition)">{{ acqLabel(u.acquisition) }}</span></td>
+                      <td><span [class]="planClass(u)">{{ planText(u) }}</span></td>
+                      <td class="num">{{ date(u.createdAt) }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="5" class="empty">No users yet.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="hint" style="margin-top: 10px"><a routerLink="/users">View all users →</a></p>
+          </div>
+
+          <!-- ============ Payments by method ============ -->
+          <div class="card">
+            <h2>Payments recorded by owners</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Method</th><th class="num">Payments</th><th class="num">Reversals</th><th class="num">Net collected</th></tr>
+                </thead>
+                <tbody>
+                  @for (m of d.paymentsByMethod; track m.method) {
+                    <tr>
+                      <td>{{ methodLabel(m.method) }}</td>
+                      <td class="num">{{ m.payments }}</td>
+                      <td class="num">{{ m.reversals }}</td>
+                      <td class="num">{{ money(m.netMinor) }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="4" class="empty">No payments recorded yet.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- ============ Recent admin actions ============ -->
+          <div class="card">
+            <h2>Recent admin actions</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>When</th><th>Admin</th><th>Action</th><th>Details</th></tr>
+                </thead>
+                <tbody>
+                  @for (a of d.recentAudit; track a.id) {
+                    <tr>
+                      <td class="small">{{ date(a.createdAt, true) }}</td>
+                      <td>{{ a.adminName || '—' }}</td>
+                      <td class="mono">{{ a.action }}</td>
+                      <td class="small muted">{{ shortJson(a.meta) }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="4" class="empty">No admin actions recorded yet.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <!-- ============ Plans ============ -->
+          <div class="card">
+            <h2>Plans</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Plan</th><th class="num">Accounts</th><th class="num">Active paid</th><th class="num">Trialing</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Free</td><td class="num">{{ d.plans.free.count }}</td><td class="num">{{ d.plans.free.activePaid }}</td><td class="num">{{ d.plans.free.trialing }}</td></tr>
+                  <tr><td>Starter</td><td class="num">{{ d.plans.starter.count }}</td><td class="num">{{ d.plans.starter.activePaid }}</td><td class="num">{{ d.plans.starter.trialing }}</td></tr>
+                  <tr><td>Pro</td><td class="num">{{ d.plans.pro.count }}</td><td class="num">{{ d.plans.pro.activePaid }}</td><td class="num">{{ d.plans.pro.trialing }}</td></tr>
+                  <tr><td>Business</td><td class="num">{{ d.plans.business.count }}</td><td class="num">{{ d.plans.business.activePaid }}</td><td class="num">{{ d.plans.business.trialing }}</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="hint" style="margin-top: 10px">{{ d.revenue.note }}</p>
+          </div>
+
+          <!-- ============ Online payments reconciliation summary ============ -->
+          <div class="card">
+            <h2>Online payments — reconciliation</h2>
+            <div class="kv">
+              <div class="kv-item"><div class="k">Online collected (gross)</div><div class="v">{{ money(d.onlinePayments.grossMinor) }}</div></div>
+              <div class="kv-item"><div class="k">Refunds / reversals</div><div class="v">{{ money(d.onlinePayments.refundsMinor) }}</div></div>
+              <div class="kv-item"><div class="k">Net online</div><div class="v">{{ money(d.onlinePayments.netMinor) }}</div></div>
+              <div class="kv-item"><div class="k">Est. platform fees</div><div class="v">{{ money(d.onlinePayments.estimatedFeesMinor) }}</div></div>
+              <div class="kv-item"><div class="k">Online payments</div><div class="v">{{ d.onlinePayments.paymentsCount }} paid · {{ d.onlinePayments.reversalsCount }} reversed</div></div>
+              <div class="kv-item"><div class="k">Flagged for review</div><div class="v">{{ d.onlinePayments.openFlags }}</div></div>
+            </div>
+            <p class="hint" style="margin-top: 10px">
+              <a routerLink="/payments">Open payments &amp; flagged list →</a>
+            </p>
+          </div>
+
+          <!-- ============ Services ============ -->
+          <div class="card">
+            <h2>Services</h2>
+            <div class="kv">
+              <div class="kv-item">
+                <div class="k">Database</div>
+                <div class="v"><span [class]="d.services.db ? 'badge badge-green' : 'badge badge-red'">{{ d.services.db ? 'Connected' : 'Disconnected' }}</span></div>
+              </div>
+              <div class="kv-item">
+                <div class="k">SMS (BulkSMSNigeria)</div>
+                <div class="v">
+                  <span [class]="d.services.sms.configured ? 'badge badge-green' : 'badge badge-red'">{{ d.services.sms.configured ? d.services.sms.senderId || 'configured' : 'not configured' }}</span>
+                  @if (d.services.sms.sandbox) { <span class="badge badge-amber">sandbox</span> }
+                </div>
+              </div>
+              <div class="kv-item">
+                <div class="k">Email</div>
+                <div class="v"><span [class]="d.services.email === 'smtp' ? 'badge badge-green' : 'badge badge-red'">{{ d.services.email === 'smtp' ? 'SMTP' : 'console only' }}</span></div>
+              </div>
+              <div class="kv-item">
+                <div class="k">Paystack</div>
+                <div class="v"><span [class]="d.services.payments === 'configured' ? 'badge badge-green' : 'badge badge-red'">{{ d.services.payments === 'configured' ? 'Configured' : 'disabled' }}</span></div>
+              </div>
+              <div class="kv-item">
+                <div class="k">Image storage</div>
+                <div class="v"><span [class]="d.services.storage === 'cloudinary' ? 'badge badge-green' : 'badge badge-red'">{{ d.services.storage === 'cloudinary' ? 'Cloudinary' : 'local disk' }}</span></div>
+              </div>
+              <div class="kv-item">
+                <div class="k">Online payments</div>
+                <div class="v"><span [class]="d.services.onlinePayments ? 'badge badge-green' : 'badge badge-red'">{{ d.services.onlinePayments ? 'Live' : 'disabled' }}</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============ Quick links ============ -->
+          <div class="card">
+            <h2>Quick links</h2>
+            <p class="small"><a routerLink="/users">Manage users &amp; plans →</a></p>
+            <p class="small"><a routerLink="/payments">Reconcile payments &amp; flags →</a></p>
+            <p class="small"><a routerLink="/invoices">Browse all invoices →</a></p>
+            <p class="small"><a routerLink="/audit">Review the audit log →</a></p>
+            <p class="hint" style="margin-top: 8px">Snapshot generated {{ date(d.generatedAt, true) }}.</p>
+          </div>
+        </div>
+      </div>
+    }
+  `,
+})
+export class AdminOverviewPage implements OnInit {
+  private api = inject(AdminApiService);
+
+  readonly data = signal<AdminOverview | null>(null);
+  readonly loading = signal(true);
+  readonly error = signal('');
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.error.set('');
+    this.api.overview().subscribe({
+      next: (d) => {
+        this.data.set(d);
+        this.loading.set(false);
+      },
+      error: (err: unknown) => {
+        this.error.set(apiErrorMessage(err, 'Could not load the overview.'));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  money(minor: number | null | undefined, currency = 'NGN'): string {
+    return formatMoney(minor, currency);
+  }
+
+  date(value: string | null | undefined, withTime = false): string {
+    return formatDate(value, withTime);
+  }
+
+  planClass(u: AdminUser): string {
+    if (u.isTrial) return 'badge badge-amber';
+    return planBadgeClass(u.effectivePlan || u.plan);
+  }
+
+  planText(u: AdminUser): string {
+    if (u.isTrial) return 'Pro trial';
+    return planLabel(u.effectivePlan || u.plan);
+  }
+
+  acqLabel(acq: AcquisitionInfo | null | undefined): string {
+    return acquisitionLabel(acq);
+  }
+
+  acqClass(acq: AcquisitionInfo | null | undefined): string {
+    return acquisitionBadgeClass(acq);
+  }
+
+  methodLabel(method: string): string {
+    const labels: Record<string, string> = {
+      cash: 'Cash',
+      transfer: 'Bank transfer',
+      pos: 'POS',
+      online: 'Online (Paystack)',
+      other: 'Other',
+    };
+    return labels[method] || method;
+  }
+
+  shortJson(value: unknown): string {
+    try {
+      return JSON.stringify(value || {}).slice(0, 120);
+    } catch {
+      return '';
+    }
+  }
+
+  /** Visit → signup conversion rate (attributed signups ÷ attributed visits). */
+  convRate(visits: number, signups: number): string {
+    const v = Number(visits) || 0;
+    const s = Number(signups) || 0;
+    if (v <= 0) return '—';
+    return `${((s / v) * 100).toFixed(1)}%`;
+  }
+}

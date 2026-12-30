@@ -1,0 +1,109 @@
+# Receipts.online — Admin app (Angular 21)
+
+The admin console is a standalone **Angular 21** application (standalone components, signals, zoneless,
+Angular Material snackbar, SCSS) built with the same toolchain as the customer frontend
+(`@angular/build:application`). It is **served by the backend at `/admin`** — the built files live in
+`admin/dist/admin/browser` and every screen talks only to the Express backend API under `/api/v1/admin/*`
+(the backend owns authentication, authorization, validation and all database access).
+
+## Access
+
+Only admin accounts can sign in. An account is an admin when:
+
+- its email is listed in `ADMIN_EMAILS`, or its phone is listed in `ADMIN_PHONES` (backend `.env`; promoted automatically on login), or
+- its `role` is `'admin'` (set via `npm run make-admin -- <phone-or-email>`), or it was promoted earlier.
+
+Signing in calls `POST /api/v1/auth/login` then confirms access with `GET /api/v1/admin/me`; non-admin
+accounts get **403** and their tokens are discarded. Every `/api/v1/admin/*` endpoint is protected
+server-side by `requireAuth` + `requireAdmin`.
+
+## Technology & structure
+
+```text
+admin/
+├── angular.json, package.json, tsconfig*.json, proxy.conf.json
+├── public/                          # static assets copied into the build output
+└── src/
+    ├── index.html                   # <base href="/admin/">, robots noindex
+    ├── main.ts, styles.scss         # global admin theme (sage/emerald, low-glare)
+    └── app/
+        ├── app.ts, app.config.ts, app.routes.ts   # hash routing (#/overview, #/users, #/payments…)
+        ├── core/
+        │   ├── config.ts            # API_BASE = /api/v1
+        │   ├── models.ts            # typed API models
+        │   ├── api.service.ts       # typed HttpClient wrapper for the backend admin API
+        │   ├── auth.service.ts      # admin login / session restore / single-flight refresh / logout
+        │   ├── auth.interceptor.ts  # Bearer token, 401 refresh + retry, 403 sign-out
+        │   ├── admin.guard.ts       # protects every console route
+        │   ├── toast.service.ts     # Angular Material MatSnackBar
+        │   └── format.utils.ts      # money (minor units), dates, badges, attribution labels
+        ├── layouts/shell/           # sidebar shell (Overview, Users, Invoices, Payments, Audit log)
+        └── features/
+            ├── login/               # sign-in screen
+            ├── overview/            # metrics, signup attribution & visits, plans, services, recent activity
+            ├── users/               # searchable/filterable user list
+            ├── users/user-detail    # account profile, attribution, business, invoices, reminders, plan management
+            ├── invoices/            # cross-account invoice & receipt search
+            ├── payments/            # reconciliation: online payment totals, all payment entries, flagged payments
+            └── audit/               # immutable admin action log
+```
+
+Routing uses **hash location** (`withHashLocation()`) so deep links work with plain static hosting from the
+backend: `/admin/#/overview`, `/admin/#/users/<id>`, `/admin/#/payments`, `/admin/#/invoices`, `/admin/#/audit`.
+The backend serves `index.html` for `/admin` and any `/admin/*` path; hashed bundles are cached immutably and
+`index.html` is always revalidated.
+
+## Screens
+
+| Screen | Capabilities |
+|---|---|
+| **Overview** | Est. MRR, paying subscribers, active Pro trials, signups (7/30d), invoices issued/billed/collected/outstanding, reminders sent (email/SMS, 30d), **online payments net + open flags**; **Where signups come from** (attributed signups, receipt referrals, campaign links, attributed visits, visit→signup conversion, top referring businesses / campaign refs / UTM sources with visits, signups, verified, paying); recent signups with source; owner-recorded payments by method; plans breakdown; online reconciliation summary; service readiness (DB, BulkSMSNigeria, SMTP, Paystack, Cloudinary, online payments); recent admin actions |
+| **Users** | Search by name/phone/email, filter by plan or trial status, paginate, "Came from" source column |
+| **User detail** | Profile, effective/raw plan, renewal & trial dates, "Signed up via" attribution (receipt referral + business, campaign code, UTM fields, landing path, external referrer), business profile, invoice stats, recent invoices, recent automated reminders, and **manual plan management** (Free/Starter/Pro/Business, monthly/annual, custom days, audit note) |
+| **Invoices** | Search across all accounts by number/customer, filter by status, see owner, business, totals, balances |
+| **Payments** (reconciliation) | Online totals (gross, refunds/reversals, net, estimated platform fees, open flags); **flagged payments needing review** (overpayment, invoice mismatch, invalid payment) with note + "Mark refunded" / "Ignore" (audited, prevents double resolution); all payment/reversal entries across invoices filterable by method (online/cash/transfer/POS/other), type, search (Paystack reference, invoice, customer) with estimated fee per online payment |
+| **Audit log** | Every manual admin action (who, what, when, before/after values, note) |
+
+## Backend endpoints used
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/v1/auth/login`, `/auth/refresh`, `/auth/logout` | Admin session (regular accounts backend) |
+| `GET` | `/api/v1/admin/me` | Confirm admin access + plan definitions |
+| `GET` | `/api/v1/admin/overview` | Dashboard metrics, online reconciliation, attribution/visits, service status |
+| `GET` | `/api/v1/admin/users?q=&plan=&page=&limit=` | Search / list users (each row includes `acquisition`) |
+| `GET` | `/api/v1/admin/users/:id` | Account detail + acquisition/source + recent invoices/reminders |
+| `POST` | `/api/v1/admin/users/:id/plan` | `{ plan, period?, days?, note? }` — manual activation/extension/downgrade (audited) |
+| `GET` | `/api/v1/admin/invoices?q=&status=&page=&limit=` | Cross-account invoice search |
+| `GET` | `/api/v1/admin/payments?method=&type=&q=&page=&limit=` | Payment/reversal entries + online reconciliation summary |
+| `GET` | `/api/v1/admin/payment-flags?status=open\|resolved\|all&page=&limit=` | Flagged payments needing review |
+| `POST` | `/api/v1/admin/payment-flags/:id/resolve` | `{ resolution: 'refunded' \| 'ignored', note? }` — resolves a flag (audited) |
+| `GET` | `/api/v1/admin/audit?page=&limit=` | Audit log |
+
+## Development
+
+```bash
+cd admin
+npm install
+npm start          # Angular dev server on http://localhost:4300 (proxies /api and /assets to http://localhost:5000)
+```
+
+Start the backend (`cd backend && npm run dev`) and sign in with an admin account (see Access above).
+
+## Production build
+
+```bash
+cd admin
+npm run build      # outputs admin/dist/admin/browser
+```
+
+The Express backend automatically serves `admin/dist/admin/browser` at `/admin` (override with `ADMIN_DIST`).
+`npm run build` at the repository root builds both the customer frontend and the admin console.
+
+## Security notes
+
+- All admin endpoints are protected server-side by `requireAuth` + `requireAdmin`; the Angular app is only a client.
+- The admin app is `noindex, nofollow` and `/admin` is disallowed in `robots.txt`.
+- Admin session tokens are stored in `localStorage` under `ro_admin_tokens` (separate from the customer app's `ro_tokens`).
+- Access tokens are refreshed single-flight on 401; failed refreshes or 403 responses sign the admin out.
+- Manual plan changes and payment-flag resolutions are recorded in `AdminAudit` with before/after values and notes.

@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Build output & Angular cache
+dist/
+.angular/
+out-tsc/
+
+# Local env & logs
+.env
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+.idea

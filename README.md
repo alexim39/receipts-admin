@@ -85,10 +85,15 @@ The backend serves `index.html` for `/admin` and any `/admin/*` path; hashed bun
 ```bash
 cd admin
 npm install
-npm start          # Angular dev server on http://localhost:4300 (proxies /api and /assets to http://localhost:5000)
+npm start          # Angular dev server on http://localhost:4201/admin/ (proxies /api and /assets to http://localhost:5000)
 ```
 
 Start the backend (`cd backend && npm run dev`) and sign in with an admin account (see Access above).
+
+> **Why `/admin/` in the dev URL?** The app's `<base href="/admin/">` matches how the backend serves the built
+> console in production. `angular.json` → `serve` sets `port: 4201` and `servePath: "/admin/"`, so the dev server
+> resolves `/admin/main.js`, `/admin/styles.css` and the routed pages exactly like production. Open
+> **http://localhost:4201/admin/** (opening `http://localhost:4201/` without the `/admin/` path will 404).
 
 ## Production build
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { AdminApiService } from '../../core/api.service';
 import { apiErrorMessage, formatDate } from '../../core/format.utils';
 import { BackgroundJobRow, WebhookEventRow } from '../../core/models';
@@ -11,7 +11,7 @@ import { BackgroundJobRow, WebhookEventRow } from '../../core/models';
     <div class="topbar">
       <div>
         <h1>Webhooks & background jobs</h1>
-        <p class="sub">Paystack webhook inbox (failed events are retried hourly) and the durable notification/job queue.</p>
+        <p class="sub">Paystack webhook inbox (failed events are retried hourly) and the durable notification/job queue · auto-refreshes every 30s.</p>
       </div>
       <button class="btn btn-sm" type="button" (click)="reload()" [disabled]="loadingWebhooks() || loadingJobs()">Refresh</button>
     </div>
@@ -146,8 +146,9 @@ import { BackgroundJobRow, WebhookEventRow } from '../../core/models';
     </div>
   `,
 })
-export class AdminSystemPage implements OnInit {
+export class AdminSystemPage implements OnInit, OnDestroy {
   private api = inject(AdminApiService);
+  private refreshTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly webhookTabs: { label: string; value: string }[] = [
     { label: 'All', value: '' },
@@ -181,6 +182,18 @@ export class AdminSystemPage implements OnInit {
 
   ngOnInit(): void {
     this.reload();
+    // Silent auto-refresh keeps webhook/job statuses live (paused while the tab is hidden).
+    this.refreshTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (this.loadingWebhooks() || this.loadingJobs()) return;
+      this.loadWebhooks(this.webhookPage(), true);
+      this.loadJobs(this.jobPage(), true);
+    }, 30000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.refreshTimer) clearInterval(this.refreshTimer);
+    this.refreshTimer = null;
   }
 
   reload(): void {
@@ -198,27 +211,32 @@ export class AdminSystemPage implements OnInit {
     this.loadJobs(1);
   }
 
-  loadWebhooks(page = 1): void {
-    this.loadingWebhooks.set(true);
-    this.webhookError.set('');
+  loadWebhooks(page = 1, silent = false): void {
+    if (!silent) {
+      this.loadingWebhooks.set(true);
+      this.webhookError.set('');
+    }
     this.api.webhooks({ page, limit: 25, status: this.webhookStatus() || undefined }).subscribe({
       next: (res) => {
         this.webhooks.set(res.items);
         this.webhookPage.set(res.page);
         this.webhookPages.set(res.totalPages);
         this.webhookTotal.set(res.total);
+        this.webhookError.set('');
         this.loadingWebhooks.set(false);
       },
       error: (err: unknown) => {
-        this.webhookError.set(apiErrorMessage(err, 'Could not load webhook events.'));
+        if (!silent || this.webhooks().length === 0) this.webhookError.set(apiErrorMessage(err, 'Could not load webhook events.'));
         this.loadingWebhooks.set(false);
       },
     });
   }
 
-  loadJobs(page = 1): void {
-    this.loadingJobs.set(true);
-    this.jobError.set('');
+  loadJobs(page = 1, silent = false): void {
+    if (!silent) {
+      this.loadingJobs.set(true);
+      this.jobError.set('');
+    }
     this.api.jobs({ page, limit: 25, status: this.jobStatus() || undefined }).subscribe({
       next: (res) => {
         this.jobs.set(res.items);
@@ -226,10 +244,11 @@ export class AdminSystemPage implements OnInit {
         this.jobPage.set(res.page);
         this.jobPages.set(res.totalPages);
         this.jobTotal.set(res.total);
+        this.jobError.set('');
         this.loadingJobs.set(false);
       },
       error: (err: unknown) => {
-        this.jobError.set(apiErrorMessage(err, 'Could not load background jobs.'));
+        if (!silent || this.jobs().length === 0) this.jobError.set(apiErrorMessage(err, 'Could not load background jobs.'));
         this.loadingJobs.set(false);
       },
     });

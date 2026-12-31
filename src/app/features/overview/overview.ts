@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AdminApiService } from '../../core/api.service';
 import {
@@ -21,7 +21,7 @@ import { AcquisitionInfo, AdminOverview, AdminUser, BreakerView } from '../../co
     <div class="topbar">
       <div>
         <h1>Overview</h1>
-        <p class="sub">Live snapshot of Receipts.online — users, plans, invoices, payments and where signups come from.</p>
+        <p class="sub">Live snapshot of Receipts.online — users, plans, invoices, payments, health and failures · auto-refreshes every 30s.</p>
       </div>
       <button class="btn btn-sm" type="button" [disabled]="loading()" (click)="load()">{{ loading() ? 'Refreshing…' : 'Refresh' }}</button>
     </div>
@@ -409,15 +409,16 @@ import { AcquisitionInfo, AdminOverview, AdminUser, BreakerView } from '../../co
             <p class="small"><a routerLink="/app-installs">Track app downloads &amp; installs →</a></p>
             <p class="small"><a routerLink="/invoices">Browse all invoices →</a></p>
             <p class="small"><a routerLink="/audit">Review the audit log →</a></p>
-            <p class="hint" style="margin-top: 8px">Snapshot generated {{ date(d.generatedAt, true) }}.</p>
+            <p class="hint" style="margin-top: 8px">Snapshot generated {{ date(d.generatedAt, true) }} · auto-refreshes every 30s.</p>
           </div>
         </div>
       </div>
     }
   `,
 })
-export class AdminOverviewPage implements OnInit {
+export class AdminOverviewPage implements OnInit, OnDestroy {
   private api = inject(AdminApiService);
+  private refreshTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly data = signal<AdminOverview | null>(null);
   readonly loading = signal(true);
@@ -425,18 +426,32 @@ export class AdminOverviewPage implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    // Silent auto-refresh keeps health/failure counters current without a manual reload.
+    this.refreshTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (!this.loading()) this.load(true);
+    }, 30000);
   }
 
-  load(): void {
-    this.loading.set(true);
-    this.error.set('');
+  ngOnDestroy(): void {
+    if (this.refreshTimer) clearInterval(this.refreshTimer);
+    this.refreshTimer = null;
+  }
+
+  load(silent = false): void {
+    if (!silent) {
+      this.loading.set(true);
+      this.error.set('');
+    }
     this.api.overview().subscribe({
       next: (d) => {
         this.data.set(d);
+        this.error.set('');
         this.loading.set(false);
       },
       error: (err: unknown) => {
-        this.error.set(apiErrorMessage(err, 'Could not load the overview.'));
+        // Silent refreshes keep the last good snapshot on screen instead of flashing an error card.
+        if (!silent || !this.data()) this.error.set(apiErrorMessage(err, 'Could not load the overview.'));
         this.loading.set(false);
       },
     });

@@ -37,7 +37,7 @@ admin/
         │   ├── admin.guard.ts       # protects every console route
         │   ├── toast.service.ts     # Angular Material MatSnackBar
         │   └── format.utils.ts      # money (minor units), dates, badges, attribution labels
-        ├── layouts/shell/           # sidebar shell (Overview, Users, Invoices, Payments, App installs, Audit log)
+        ├── layouts/shell/           # sidebar shell (Overview, Users, Invoices, Payments, App installs, Audit log, Webhooks & jobs)
         └── features/
             ├── login/               # sign-in screen
             ├── overview/            # metrics, app installs rollup, signup attribution & visits, plans, services, recent activity
@@ -46,11 +46,12 @@ admin/
             ├── invoices/            # cross-account invoice & receipt search
             ├── payments/            # reconciliation: online payment totals, all payment entries, flagged payments
             ├── app-installs/        # PWA download & install analytics: stat cards, 7/30/90-day chart + daily table, platforms, recent events
-            └── audit/               # immutable admin action log
+            ├── audit/               # admin action log + money audit trail (payments, reversals, credits, payouts, plan orders, deletes)
+            └── system/              # Paystack webhook inbox (status/attempts/errors) + durable background job queue counts
 ```
 
 Routing uses **hash location** (`withHashLocation()`) so deep links work with plain static hosting from the
-backend: `/admin/#/overview`, `/admin/#/users/<id>`, `/admin/#/payments`, `/admin/#/app-installs`, `/admin/#/invoices`, `/admin/#/audit`.
+backend: `/admin/#/overview`, `/admin/#/users/<id>`, `/admin/#/payments`, `/admin/#/app-installs`, `/admin/#/invoices`, `/admin/#/audit`, `/admin/#/system`.
 The backend serves `index.html` for `/admin` and any `/admin/*` path; hashed bundles are cached immutably and
 `index.html` is always revalidated.
 
@@ -64,7 +65,8 @@ The backend serves `index.html` for `/admin` and any `/admin/*` path; hashed bun
 | **Invoices** | Search across all accounts by number/customer, filter by status, see owner, business, totals, balances |
 | **Payments** (reconciliation) | Online totals (gross, refunds/reversals, net, estimated platform fees, open flags); **flagged payments needing review** (overpayment, invoice mismatch, invalid payment) with note + "Mark refunded" / "Ignore" (audited, prevents double resolution); all payment/reversal entries across invoices filterable by method (online/cash/transfer/POS/other), type, search (Paystack reference, invoice, customer) with estimated fee per online payment |
 | **App installs** (download/install analytics) | Unique device app installs (today / 7d / 30d / all-time), download clicks, download → install conversion rate, native prompt accepted/dismissed + accept rate, installed app launches, install guide opens; 7/30/90-day activity chart + daily breakdown table (WAT); per-platform breakdown (Android, iPhone/iPad, Desktop Chrome/Edge, macOS Safari, other); latest 40 events with where/source, path and linked signed-in user/business; “How these metrics are counted” explainer |
-| **Audit log** | Every manual admin action (who, what, when, before/after values, note) |
+| **Audit log** | Two tabs: **Admin actions** (every manual admin action — who, what, when, before/after values, note) and **Money audit** (append-only `AuditLog`: payments, reversals, online credits/reversals, payout account changes, invoice finalize/update/delete/restore, plan order apply, account delete — actor, amount, before → after balances, request id) |
+| **Webhooks & jobs** | Paystack webhook inbox with status filters (all / failed / processing / processed), attempts, last error and processed time; durable background job queue with pending/processing/done/failed counts, retry attempts, next run, tag/invoice and last error; paginated |
 
 ## Backend endpoints used
 
@@ -81,7 +83,10 @@ The backend serves `index.html` for `/admin` and any `/admin/*` path; hashed bun
 | `GET` | `/api/v1/admin/payments?method=&type=&q=&page=&limit=` | Payment/reversal entries + online reconciliation summary |
 | `GET` | `/api/v1/admin/payment-flags?status=open\|resolved\|all&page=&limit=` | Flagged payments needing review |
 | `POST` | `/api/v1/admin/payment-flags/:id/resolve` | `{ resolution: 'refunded' \| 'ignored', note? }` — resolves a flag (audited) |
-| `GET` | `/api/v1/admin/audit?page=&limit=` | Audit log |
+| `GET` | `/api/v1/admin/audit?page=&limit=` | Admin action audit log |
+| `GET` | `/api/v1/admin/audit/money?page=&limit=&action=&invoiceId=` | Money & ownership audit trail |
+| `GET` | `/api/v1/admin/webhooks?status=&page=&limit=` | Paystack webhook inbox (status, attempts, last error) |
+| `GET` | `/api/v1/admin/jobs?status=&page=&limit=` | Durable background job queue + status counts |
 
 ## Development
 

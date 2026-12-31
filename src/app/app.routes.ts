@@ -48,6 +48,11 @@ export const routes: Routes = [
         title: 'Audit log · Receipts.online Admin',
         loadComponent: () => import('./features/audit/audit').then((m) => m.AdminAuditPage),
       },
+      {
+        path: 'system',
+        title: 'Webhooks & jobs · Receipts.online Admin',
+        loadComponent: () => import('./features/system/system').then((m) => m.AdminSystemPage),
+      },
       { path: '**', redirectTo: 'overview' },
     ],
   },

@@ -109,6 +109,14 @@ export interface PlanCount {
   trialing: number;
 }
 
+export interface BreakerView {
+  status: 'closed' | 'open' | 'half-open' | string;
+  failures: number;
+  lastError: string;
+  lastSuccessAt?: string | null;
+  nextAttemptAt?: string | null;
+}
+
 export interface AdminServices {
   db: boolean;
   sms: {
@@ -123,6 +131,24 @@ export interface AdminServices {
   payments: string;
   storage: string;
   onlinePayments: boolean;
+  dbState?: string;
+  pdf?: string;
+  circuitBreakers?: Record<string, BreakerView | null>;
+}
+
+export interface AdminOverviewHealth {
+  ok: boolean;
+  status: 'ok' | 'degraded' | string;
+  time: string;
+  dbState: string;
+  circuitBreakers: Record<string, BreakerView | null>;
+}
+
+export interface AdminOverviewFailures {
+  webhooks: { failed: number; retryable: number; processing: number; processed24h: number };
+  jobs: { pending: number; processing: number; done: number; failed: number };
+  paymentFlags: { open: number };
+  total: number;
 }
 
 export interface PaymentsByMethod {
@@ -291,6 +317,8 @@ export interface AdminOverview {
   appInstalls: AppInstallSummary;
   reminders: { email30d: number; sms30d: number };
   services: AdminServices;
+  health?: AdminOverviewHealth;
+  failures?: AdminOverviewFailures;
   recentUsers: AdminUser[];
   recentAudit: AuditRow[];
 }
@@ -356,4 +384,54 @@ export interface AdminPaymentFlag {
 
 export interface AdminPaymentFlagsPage extends Paginated<AdminPaymentFlag> {
   counts: { open: number; resolved: number };
+}
+
+export interface MoneyAuditRow {
+  id: string;
+  actorId: string | null;
+  actorType: 'user' | 'admin' | 'system' | 'public';
+  actorName: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  invoiceId: string | null;
+  invoiceNumber: string;
+  businessId: string | null;
+  amountMinor: number | null;
+  currencyCode: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  meta: Record<string, unknown>;
+  requestId: string;
+  createdAt: string;
+}
+
+export interface WebhookEventRow {
+  id: string;
+  eventId: string;
+  type: string;
+  status: 'received' | 'processing' | 'processed' | 'failed';
+  attempts: number;
+  lastError: string;
+  processedAt: string | null;
+  createdAt: string;
+}
+
+export interface BackgroundJobRow {
+  id: string;
+  type: string;
+  status: 'pending' | 'processing' | 'done' | 'failed';
+  attempts: number;
+  maxAttempts: number;
+  tag: string;
+  invoiceId: string | null;
+  nextRunAt: string | null;
+  lockedAt: string | null;
+  lastError: string;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface BackgroundJobsResponse extends Paginated<BackgroundJobRow> {
+  counts: { pending: number; processing: number; done: number; failed: number };
 }

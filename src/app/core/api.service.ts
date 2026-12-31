@@ -14,9 +14,12 @@ import {
   AdminUser,
   AdminUserDetail,
   AuditRow,
+  BackgroundJobsResponse,
+  MoneyAuditRow,
   Paginated,
   PlanId,
   PlanPeriod,
+  WebhookEventRow,
 } from './models';
 
 function toParams(query: Record<string, string | number | undefined | null>): HttpParams {
@@ -94,5 +97,20 @@ export class AdminApiService {
 
   audit(page = 1, limit = 50): Observable<Paginated<AuditRow>> {
     return this.http.get<Paginated<AuditRow>>(`${this.base}/admin/audit`, { params: toParams({ page, limit }) });
+  }
+
+  /** Money / ownership audit trail: who, when, how much, before/after balances. */
+  moneyAudit(query: { page?: number; limit?: number; action?: string } = {}): Observable<Paginated<MoneyAuditRow>> {
+    return this.http.get<Paginated<MoneyAuditRow>>(`${this.base}/admin/audit/money`, { params: toParams(query) });
+  }
+
+  /** Paystack webhook inbox (failed events are retried by the hourly reconcile job). */
+  webhooks(query: { status?: string; page?: number; limit?: number } = {}): Observable<Paginated<WebhookEventRow>> {
+    return this.http.get<Paginated<WebhookEventRow>>(`${this.base}/admin/webhooks`, { params: toParams(query) });
+  }
+
+  /** Durable outbox jobs (owner notification emails etc.) with retry/dead-letter visibility. */
+  jobs(query: { status?: string; page?: number; limit?: number } = {}): Observable<BackgroundJobsResponse> {
+    return this.http.get<BackgroundJobsResponse>(`${this.base}/admin/jobs`, { params: toParams(query) });
   }
 }

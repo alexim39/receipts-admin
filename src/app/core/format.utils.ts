@@ -194,8 +194,16 @@ export function formatRate(rate: number | null | undefined): string {
 /** Extract a user-safe error message from an HttpErrorResponse (backend error envelope). */
 export function apiErrorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
   if (err instanceof HttpErrorResponse) {
-    const body = err.error as { error?: { message?: string } } | null;
-    if (body && body.error && body.error.message) return body.error.message;
+    const body = err.error as { error?: { message?: string; fix?: string; retry_after?: number } } | null;
+    if (body && body.error && body.error.message) {
+      let message = body.error.message;
+      if (typeof body.error.retry_after === 'number' && body.error.retry_after > 0) {
+        message += ` Try again in ${body.error.retry_after}s.`;
+      } else if (body.error.fix) {
+        message += ` ${body.error.fix}`;
+      }
+      return message;
+    }
     if (err.status === 0) return 'Cannot reach the server. Check your internet connection and try again.';
     if (err.status === 403) return 'You do not have access to that action.';
     return fallback;

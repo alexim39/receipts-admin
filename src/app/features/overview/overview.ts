@@ -10,7 +10,7 @@ import {
   planBadgeClass,
   planLabel,
 } from '../../core/format.utils';
-import { AcquisitionInfo, AdminOverview, AdminUser } from '../../core/models';
+import { AcquisitionInfo, AdminOverview, AdminUser, BreakerView } from '../../core/models';
 
 @Component({
   selector: 'app-admin-overview',
@@ -307,6 +307,66 @@ import { AcquisitionInfo, AdminOverview, AdminUser } from '../../core/models';
             </p>
           </div>
 
+          <!-- ============ System health & failures ============ -->
+          @if (d.health && d.failures) {
+            <div class="card" [class.warn]="!d.health.ok || d.failures.total > 0">
+              <h2>
+                System health &amp; failures
+                <span
+                  [class]="d.health.ok ? 'badge badge-green' : 'badge badge-red'"
+                  style="margin-left: 6px"
+                >{{ d.health.ok ? 'Healthy' : 'Degraded' }}</span>
+                @if (d.failures.total > 0) {
+                  <span class="badge badge-red" style="margin-left: 6px">{{ d.failures.total }} need{{ d.failures.total === 1 ? 's' : '' }} attention</span>
+                }
+              </h2>
+              <div class="kv">
+                <div class="kv-item">
+                  <div class="k">Database ping</div>
+                  <div class="v"><span [class]="d.health.dbState === 'up' ? 'badge badge-green' : 'badge badge-red'">{{ d.health.dbState === 'up' ? 'Up' : 'Down' }}</span></div>
+                </div>
+                <div class="kv-item">
+                  <div class="k">Payment flags open</div>
+                  <div class="v">
+                    <span [class]="d.failures.paymentFlags.open > 0 ? 'badge badge-amber' : 'badge badge-green'">{{ d.failures.paymentFlags.open }}</span>
+                  </div>
+                </div>
+                <div class="kv-item">
+                  <div class="k">Webhooks</div>
+                  <div class="v">
+                    <span [class]="d.failures.webhooks.failed > 0 ? 'badge badge-red' : 'badge badge-green'">{{ d.failures.webhooks.failed }} failed</span>
+                    <span class="muted small">· {{ d.failures.webhooks.retryable }} retryable · {{ d.failures.webhooks.processing }} processing · {{ d.failures.webhooks.processed24h }} processed (24h)</span>
+                  </div>
+                </div>
+                <div class="kv-item">
+                  <div class="k">Background jobs</div>
+                  <div class="v">
+                    <span [class]="d.failures.jobs.failed > 0 ? 'badge badge-red' : 'badge badge-green'">{{ d.failures.jobs.failed }} failed</span>
+                    <span class="muted small">· {{ d.failures.jobs.pending }} pending · {{ d.failures.jobs.processing }} processing · {{ d.failures.jobs.done }} done</span>
+                  </div>
+                </div>
+                @for (b of breakers(d.health.circuitBreakers); track b.name) {
+                  <div class="kv-item">
+                    <div class="k">{{ b.label }} circuit</div>
+                    <div class="v">
+                      <span [class]="breakerClass(b.status)">{{ b.status }}</span>
+                      @if (b.failures > 0) {
+                        <span class="muted small">· {{ b.failures }} failure{{ b.failures === 1 ? '' : 's' }}</span>
+                      }
+                      @if (b.lastError) {
+                        <div class="muted small">{{ b.lastError }}</div>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+              <p class="hint" style="margin-top: 10px">
+                <a routerLink="/system">Open webhooks &amp; jobs →</a> · <a routerLink="/payments">Review flagged payments →</a> ·
+                <a routerLink="/audit">Money audit →</a>
+              </p>
+            </div>
+          }
+
           <!-- ============ Services ============ -->
           <div class="card">
             <h2>Services</h2>
@@ -439,5 +499,24 @@ export class AdminOverviewPage implements OnInit {
     const s = Number(signups) || 0;
     if (v <= 0) return '—';
     return `${((s / v) * 100).toFixed(1)}%`;
+  }
+
+  /** Flatten the circuit breaker map into template-friendly rows (Paystack / SMS / SMTP). */
+  breakers(map: Record<string, BreakerView | null> | null | undefined): { name: string; label: string; status: string; failures: number; lastError: string }[] {
+    const labels: Record<string, string> = { paystack: 'Paystack', sms: 'SMS', smtp: 'Email (SMTP)' };
+    if (!map) return [];
+    return ['paystack', 'sms', 'smtp']
+      .map((name) => {
+        const b = map[name];
+        if (!b) return null;
+        return { name, label: labels[name] || name, status: b.status, failures: b.failures || 0, lastError: b.lastError || '' };
+      })
+      .filter((b): b is { name: string; label: string; status: string; failures: number; lastError: string } => !!b);
+  }
+
+  breakerClass(status: string): string {
+    if (status === 'closed') return 'badge badge-green';
+    if (status === 'half-open') return 'badge badge-amber';
+    return 'badge badge-red';
   }
 }

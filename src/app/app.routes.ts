@@ -39,6 +39,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/payments/payments').then((m) => m.AdminPaymentsPage),
       },
       {
+        path: 'app-installs',
+        title: 'App downloads & installs · Receipts.online Admin',
+        loadComponent: () => import('./features/app-installs/app-installs').then((m) => m.AdminAppInstallsPage),
+      },
+      {
         path: 'audit',
         title: 'Audit log · Receipts.online Admin',
         loadComponent: () => import('./features/audit/audit').then((m) => m.AdminAuditPage),

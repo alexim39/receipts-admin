@@ -83,6 +83,13 @@ import { AcquisitionInfo, AdminOverview, AdminUser } from '../../core/models';
             {{ d.onlinePayments.openFlags }} flagged
           </div>
         </div>
+        <div class="stat">
+          <div class="label">App installs</div>
+          <div class="value">{{ d.appInstalls.installs.total }}</div>
+          <div class="sub">
+            {{ d.appInstalls.downloads.total }} download clicks · {{ d.appInstalls.installs.last30d }} new in 30 days
+          </div>
+        </div>
       </div>
 
       <div class="grid-2">
@@ -284,6 +291,22 @@ import { AcquisitionInfo, AdminOverview, AdminUser } from '../../core/models';
             </p>
           </div>
 
+          <!-- ============ App downloads & installs ============ -->
+          <div class="card">
+            <h2>App downloads &amp; installs</h2>
+            <div class="kv">
+              <div class="kv-item"><div class="k">Installed devices</div><div class="v">{{ d.appInstalls.installs.total }} <span class="muted small">· {{ d.appInstalls.installs.last30d }} new in 30d</span></div></div>
+              <div class="kv-item"><div class="k">Download clicks</div><div class="v">{{ d.appInstalls.downloads.total }} <span class="muted small">· {{ d.appInstalls.downloads.uniqueDevices }} devices</span></div></div>
+              <div class="kv-item"><div class="k">Install rate</div><div class="v">{{ rateText(d.appInstalls.installRate) }} <span class="muted small">· {{ d.appInstalls.prompts.accepted }} prompts accepted</span></div></div>
+              <div class="kv-item"><div class="k">Installed app launches</div><div class="v">{{ d.appInstalls.standaloneLaunches.total }} <span class="muted small">· {{ d.appInstalls.standaloneLaunches.uniqueDevices }} devices</span></div></div>
+              <div class="kv-item"><div class="k">Install guides opened</div><div class="v">{{ d.appInstalls.guideOpens.total }}</div></div>
+              <div class="kv-item"><div class="k">Tracked devices</div><div class="v">{{ d.appInstalls.uniqueDevices }}</div></div>
+            </div>
+            <p class="hint" style="margin-top: 10px">
+              <a routerLink="/app-installs">Open app download &amp; install stats →</a>
+            </p>
+          </div>
+
           <!-- ============ Services ============ -->
           <div class="card">
             <h2>Services</h2>
@@ -323,6 +346,7 @@ import { AcquisitionInfo, AdminOverview, AdminUser } from '../../core/models';
             <h2>Quick links</h2>
             <p class="small"><a routerLink="/users">Manage users &amp; plans →</a></p>
             <p class="small"><a routerLink="/payments">Reconcile payments &amp; flags →</a></p>
+            <p class="small"><a routerLink="/app-installs">Track app downloads &amp; installs →</a></p>
             <p class="small"><a routerLink="/invoices">Browse all invoices →</a></p>
             <p class="small"><a routerLink="/audit">Review the audit log →</a></p>
             <p class="hint" style="margin-top: 8px">Snapshot generated {{ date(d.generatedAt, true) }}.</p>
@@ -401,6 +425,12 @@ export class AdminOverviewPage implements OnInit {
     } catch {
       return '';
     }
+  }
+
+  /** Format a stored 0-100 rate (e.g. 62.5 → "62.5%"), or — when unknown. */
+  rateText(rate: number | null | undefined): string {
+    if (rate === null || rate === undefined || !Number.isFinite(Number(rate))) return '—';
+    return `${Number(rate).toFixed(1).replace(/\.0$/, '')}%`;
   }
 
   /** Visit → signup conversion rate (attributed signups ÷ attributed visits). */

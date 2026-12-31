@@ -110,6 +110,87 @@ export function acquisitionBadgeClass(acq: AcquisitionInfo | null | undefined): 
   return 'badge badge-grey';
 }
 
+/** Human label for a PWA install platform bucket. */
+export function appPlatformLabel(platform: string | null | undefined): string {
+  switch (platform) {
+    case 'android':
+      return 'Android';
+    case 'ios':
+      return 'iPhone / iPad';
+    case 'desktop-chromium':
+      return 'Desktop Chrome / Edge';
+    case 'macos-safari':
+      return 'macOS Safari';
+    case 'desktop-other':
+      return 'Other desktop browsers';
+    default:
+      return 'Unknown';
+  }
+}
+
+/** Human label for a tracked app download/install event. */
+export function appEventLabel(event: string | null | undefined): string {
+  switch (event) {
+    case 'download_click':
+      return 'Download click';
+    case 'guide_open':
+      return 'Install guide opened';
+    case 'prompt_accepted':
+      return 'Install prompt accepted';
+    case 'prompt_dismissed':
+      return 'Install prompt dismissed';
+    case 'installed':
+      return 'App installed';
+    case 'standalone_launch':
+      return 'App launched (installed)';
+    default:
+      return event || 'Event';
+  }
+}
+
+export function appEventBadgeClass(event: string | null | undefined): string {
+  switch (event) {
+    case 'installed':
+    case 'prompt_accepted':
+      return 'badge badge-green';
+    case 'standalone_launch':
+      return 'badge badge-blue';
+    case 'download_click':
+      return 'badge badge-purple';
+    case 'guide_open':
+      return 'badge badge-amber';
+    default:
+      return 'badge badge-grey';
+  }
+}
+
+export function appSourceLabel(source: string | null | undefined): string {
+  switch (source) {
+    case 'topbar':
+      return 'Top bar';
+    case 'hero':
+      return 'Landing hero';
+    case 'banner':
+      return 'Install banner';
+    case 'band':
+      return 'Landing app section';
+    case 'account':
+      return 'Account page';
+    case 'guide':
+      return 'Install guide';
+    case 'app_launch':
+      return 'App launch';
+    default:
+      return 'Unknown';
+  }
+}
+
+/** Format a 0-100 rate value stored as a number (e.g. 62.5 → "62.5%"), or — when null. */
+export function formatRate(rate: number | null | undefined): string {
+  if (rate === null || rate === undefined || !Number.isFinite(Number(rate))) return '—';
+  return `${Number(rate).toFixed(1).replace(/\.0$/, '')}%`;
+}
+
 /** Extract a user-safe error message from an HttpErrorResponse (backend error envelope). */
 export function apiErrorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
   if (err instanceof HttpErrorResponse) {

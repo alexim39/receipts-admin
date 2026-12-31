@@ -400,6 +400,11 @@ a:hover {
   align-items: start;
 }
 
+/* Wide tables inside grid cards must scroll inside the card instead of widening the column. */
+.grid-2 > * {
+  min-width: 0;
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);

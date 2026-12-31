@@ -180,6 +180,76 @@ export interface AcquisitionOverview {
   topUtmSources: UtmRow[];
 }
 
+export interface InstallMetricBucket {
+  total: number;
+  today: number;
+  last7d: number;
+  last30d: number;
+  uniqueDevices: number;
+}
+
+export interface AppInstallPromptSummary {
+  accepted: number;
+  dismissed: number;
+  accepted30d: number;
+  dismissed30d: number;
+  acceptRate: number | null;
+}
+
+export interface AppInstallSummary {
+  downloads: InstallMetricBucket;
+  installs: InstallMetricBucket;
+  standaloneLaunches: InstallMetricBucket;
+  guideOpens: InstallMetricBucket;
+  prompts: AppInstallPromptSummary;
+  uniqueDevices: number;
+  installRate: number | null;
+}
+
+export interface AppInstallPlatformRow {
+  platform: string;
+  downloadClicks: number;
+  guideOpens: number;
+  promptAccepted: number;
+  promptDismissed: number;
+  installed: number;
+  standaloneLaunches: number;
+  uniqueDevices: number;
+  lastEventAt: string | null;
+}
+
+export interface AppInstallDailyRow {
+  day: string;
+  downloadClicks: number;
+  guideOpens: number;
+  promptAccepted: number;
+  promptDismissed: number;
+  installs: number;
+  standaloneLaunches: number;
+}
+
+export interface AppInstallEventRow {
+  id: string;
+  event: string;
+  platform: string;
+  source: string;
+  path: string;
+  userId: string | null;
+  userName: string;
+  userPhone: string;
+  businessName: string;
+  createdAt: string;
+}
+
+export interface AppInstallsStats {
+  generatedAt: string;
+  summary: AppInstallSummary;
+  byPlatform: AppInstallPlatformRow[];
+  daily: AppInstallDailyRow[];
+  recentEvents: AppInstallEventRow[];
+  note: string;
+}
+
 export interface AuditRow {
   id: string;
   adminName: string;
@@ -218,6 +288,7 @@ export interface AdminOverview {
   };
   paymentsByMethod: PaymentsByMethod[];
   onlinePayments: OnlineSummary;
+  appInstalls: AppInstallSummary;
   reminders: { email30d: number; sms30d: number };
   services: AdminServices;
   recentUsers: AdminUser[];

@@ -37,19 +37,20 @@ admin/
         │   ├── admin.guard.ts       # protects every console route
         │   ├── toast.service.ts     # Angular Material MatSnackBar
         │   └── format.utils.ts      # money (minor units), dates, badges, attribution labels
-        ├── layouts/shell/           # sidebar shell (Overview, Users, Invoices, Payments, Audit log)
+        ├── layouts/shell/           # sidebar shell (Overview, Users, Invoices, Payments, App installs, Audit log)
         └── features/
             ├── login/               # sign-in screen
-            ├── overview/            # metrics, signup attribution & visits, plans, services, recent activity
+            ├── overview/            # metrics, app installs rollup, signup attribution & visits, plans, services, recent activity
             ├── users/               # searchable/filterable user list
             ├── users/user-detail    # account profile, attribution, business, invoices, reminders, plan management
             ├── invoices/            # cross-account invoice & receipt search
             ├── payments/            # reconciliation: online payment totals, all payment entries, flagged payments
+            ├── app-installs/        # PWA download & install analytics: stat cards, 7/30/90-day chart + daily table, platforms, recent events
             └── audit/               # immutable admin action log
 ```
 
 Routing uses **hash location** (`withHashLocation()`) so deep links work with plain static hosting from the
-backend: `/admin/#/overview`, `/admin/#/users/<id>`, `/admin/#/payments`, `/admin/#/invoices`, `/admin/#/audit`.
+backend: `/admin/#/overview`, `/admin/#/users/<id>`, `/admin/#/payments`, `/admin/#/app-installs`, `/admin/#/invoices`, `/admin/#/audit`.
 The backend serves `index.html` for `/admin` and any `/admin/*` path; hashed bundles are cached immutably and
 `index.html` is always revalidated.
 
@@ -57,11 +58,12 @@ The backend serves `index.html` for `/admin` and any `/admin/*` path; hashed bun
 
 | Screen | Capabilities |
 |---|---|
-| **Overview** | Est. MRR, paying subscribers, active Pro trials, signups (7/30d), invoices issued/billed/collected/outstanding, reminders sent (email/SMS, 30d), **online payments net + open flags**; **Where signups come from** (attributed signups, receipt referrals, campaign links, attributed visits, visit→signup conversion, top referring businesses / campaign refs / UTM sources with visits, signups, verified, paying); recent signups with source; owner-recorded payments by method; plans breakdown; online reconciliation summary; service readiness (DB, BulkSMSNigeria, SMTP, Paystack, Cloudinary, online payments); recent admin actions |
+| **Overview** | Est. MRR, paying subscribers, active Pro trials, signups (7/30d), invoices issued/billed/collected/outstanding, reminders sent (email/SMS, 30d), **online payments net + open flags**, **app installs + download clicks**; App downloads & installs summary card; **Where signups come from** (attributed signups, receipt referrals, campaign links, attributed visits, visit→signup conversion, top referring businesses / campaign refs / UTM sources with visits, signups, verified, paying); recent signups with source; owner-recorded payments by method; plans breakdown; online reconciliation summary; service readiness (DB, BulkSMSNigeria, SMTP, Paystack, Cloudinary, online payments); recent admin actions |
 | **Users** | Search by name/phone/email, filter by plan or trial status, paginate, "Came from" source column |
 | **User detail** | Profile, effective/raw plan, renewal & trial dates, "Signed up via" attribution (receipt referral + business, campaign code, UTM fields, landing path, external referrer), business profile, invoice stats, recent invoices, recent automated reminders, and **manual plan management** (Free/Starter/Pro/Business, monthly/annual, custom days, audit note) |
 | **Invoices** | Search across all accounts by number/customer, filter by status, see owner, business, totals, balances |
 | **Payments** (reconciliation) | Online totals (gross, refunds/reversals, net, estimated platform fees, open flags); **flagged payments needing review** (overpayment, invoice mismatch, invalid payment) with note + "Mark refunded" / "Ignore" (audited, prevents double resolution); all payment/reversal entries across invoices filterable by method (online/cash/transfer/POS/other), type, search (Paystack reference, invoice, customer) with estimated fee per online payment |
+| **App installs** (download/install analytics) | Unique device app installs (today / 7d / 30d / all-time), download clicks, download → install conversion rate, native prompt accepted/dismissed + accept rate, installed app launches, install guide opens; 7/30/90-day activity chart + daily breakdown table (WAT); per-platform breakdown (Android, iPhone/iPad, Desktop Chrome/Edge, macOS Safari, other); latest 40 events with where/source, path and linked signed-in user/business; “How these metrics are counted” explainer |
 | **Audit log** | Every manual admin action (who, what, when, before/after values, note) |
 
 ## Backend endpoints used
@@ -70,7 +72,8 @@ The backend serves `index.html` for `/admin` and any `/admin/*` path; hashed bun
 |---|---|---|
 | `POST` | `/api/v1/auth/login`, `/auth/refresh`, `/auth/logout` | Admin session (regular accounts backend) |
 | `GET` | `/api/v1/admin/me` | Confirm admin access + plan definitions |
-| `GET` | `/api/v1/admin/overview` | Dashboard metrics, online reconciliation, attribution/visits, service status |
+| `GET` | `/api/v1/admin/overview` | Dashboard metrics, online reconciliation, app-install rollup, attribution/visits, service status |
+| `GET` | `/api/v1/admin/app-installs?days=7\|30\|90` | PWA download/install statistics: summary, per-platform, daily series, recent events |
 | `GET` | `/api/v1/admin/users?q=&plan=&page=&limit=` | Search / list users (each row includes `acquisition`) |
 | `GET` | `/api/v1/admin/users/:id` | Account detail + acquisition/source + recent invoices/reminders |
 | `POST` | `/api/v1/admin/users/:id/plan` | `{ plan, period?, days?, note? }` — manual activation/extension/downgrade (audited) |
@@ -112,3 +115,4 @@ The Express backend automatically serves `admin/dist/admin/browser` at `/admin` 
 - Admin session tokens are stored in `localStorage` under `ro_admin_tokens` (separate from the customer app's `ro_tokens`).
 - Access tokens are refreshed single-flight on 401; failed refreshes or 403 responses sign the admin out.
 - Manual plan changes and payment-flag resolutions are recorded in `AdminAudit` with before/after values and notes.
+- App install analytics are device-level and privacy-light: the frontend generates a random `ro_device_id` (localStorage) used only to dedupe events and count unique devices; the backend stores no IP address or user agent, strips query strings from paths, and links an event to a user account only when the request carries a valid optional Bearer token.

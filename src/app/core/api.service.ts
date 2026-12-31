@@ -6,6 +6,7 @@ import {
   AdminInvoiceRow,
   AdminMe,
   AdminOverview,
+  AppInstallsStats,
   AdminPaymentFlag,
   AdminPaymentFlagsPage,
   AdminPaymentsResponse,
@@ -57,6 +58,10 @@ export class AdminApiService {
 
   overview(): Observable<AdminOverview> {
     return this.http.get<AdminOverview>(`${this.base}/admin/overview`);
+  }
+
+  appInstalls(days = 30): Observable<AppInstallsStats> {
+    return this.http.get<AppInstallsStats>(`${this.base}/admin/app-installs`, { params: toParams({ days }) });
   }
 
   users(query: { q?: string; plan?: string; page?: number; limit?: number }): Observable<Paginated<AdminUser>> {

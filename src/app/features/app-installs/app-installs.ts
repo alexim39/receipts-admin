@@ -341,10 +341,10 @@ import { AppInstallDailyRow, AppInstallPlatformRow, AppInstallsStats } from '../
         background: #94a3b8;
       }
       .b-in {
-        background: #008751;
+        background: #34d399;
       }
       .b-ln {
-        background: #3b82f6;
+        background: #60a5fa;
       }
       .axis-labels {
         display: flex;

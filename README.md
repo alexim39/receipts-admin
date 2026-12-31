@@ -4,7 +4,7 @@ The admin console is a standalone **Angular 21** application (standalone compone
 Angular Material snackbar, SCSS) built with the same toolchain as the customer frontend
 (`@angular/build:application`). It is **served by the backend at `/admin`** — the built files live in
 `admin/dist/admin/browser` and every screen talks only to the Express backend API under `/api/v1/admin/*`
-(the backend owns authentication, authorization, validation and all database access).
+(the backend owns authentication, authorization, validation and all database access). The console uses a **dark theme** — deep emerald-charcoal surfaces with mint accents, defined by the design tokens at the top of `src/styles.scss` (and `color-scheme: dark` / `theme-color` in `src/index.html`).
 
 ## Access
 

@@ -53,6 +53,12 @@ import { AcquisitionInfo, AdminUser } from '../../core/models';
           <option value="locations">Has locations</option>
           <option value="none">No team setup</option>
         </select>
+        <select class="select" name="status" aria-label="Filter by account status" [ngModel]="statusInput()" (ngModelChange)="statusInput.set($event)">
+          <option value="">All account statuses</option>
+          <option value="active">Active</option>
+          <option value="suspended">Suspended</option>
+          <option value="deleted">Deleted</option>
+        </select>
         <button class="btn btn-primary" type="submit">Search</button>
       </form>
 
@@ -82,7 +88,16 @@ import { AcquisitionInfo, AdminUser } from '../../core/models';
                 <tr>
                   <td>
                     <a [routerLink]="['/users', u.id]">{{ u.fullName }}</a>
-                    <div class="muted small">{{ u.phone }}@if (u.email) { · {{ u.email }} }</div>
+                    @if (u.accountStatus === 'suspended') { <span class="badge badge-amber">suspended</span> }
+                    @if (u.deletedAt) { <span class="badge badge-red">deleted</span> }
+                    @if (u.hasOverrides) { <span class="badge badge-purple">overrides</span> }
+                    <div class="muted small">
+                      {{ u.phone }}
+                      @if (u.email) { · {{ u.email }} }
+                      @if (u.email && !u.emailVerified) {
+                        <span title="Email not verified">· unverified</span>
+                      }
+                    </div>
                   </td>
                   <td>
                     @if (u.isTrial) {
@@ -154,10 +169,12 @@ export class AdminUsersPage implements OnInit {
   readonly q = signal('');
   readonly plan = signal('');
   readonly team = signal('');
+  readonly status = signal('');
   /** Inputs bound to the form. */
   readonly searchInput = signal('');
   readonly planInput = signal('');
   readonly teamInput = signal('');
+  readonly statusInput = signal('');
 
   ngOnInit(): void {
     this.load(1);
@@ -166,7 +183,7 @@ export class AdminUsersPage implements OnInit {
   load(page = 1): void {
     this.loading.set(true);
     this.error.set('');
-    this.api.users({ q: this.q(), plan: this.plan(), team: this.team(), page, limit: 20 }).subscribe({
+    this.api.users({ q: this.q(), plan: this.plan(), team: this.team(), status: this.status(), page, limit: 20 }).subscribe({
       next: (res) => {
         this.items.set(res.items);
         this.total.set(res.total);
@@ -185,6 +202,7 @@ export class AdminUsersPage implements OnInit {
     this.q.set(this.searchInput().trim());
     this.plan.set(this.planInput());
     this.team.set(this.teamInput());
+    this.status.set(this.statusInput());
     this.load(1);
   }
 

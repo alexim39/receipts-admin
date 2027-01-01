@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AdminApiService } from '../../core/api.service';
 import {
@@ -10,12 +10,13 @@ import {
   planBadgeClass,
   planLabel,
 } from '../../core/format.utils';
-import { AcquisitionInfo, AdminOverview, AdminUser, BreakerView } from '../../core/models';
+import { AcquisitionInfo, AdminAnalytics, AdminOverview, AdminUser, BreakerView } from '../../core/models';
+import { AdminLineChartComponent } from '../../shared/charts';
 
 @Component({
   selector: 'app-admin-overview',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, AdminLineChartComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="topbar">
@@ -95,6 +96,46 @@ import { AcquisitionInfo, AdminOverview, AdminUser, BreakerView } from '../../co
           <div class="value">{{ d.team.businessesUsingTeam }}</div>
           <div class="sub">{{ d.team.staffTotal }} staff logins · {{ d.team.locationsTotal }} locations</div>
         </div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar" style="margin-bottom: 6px">
+          <h2 class="sub-h" style="margin: 0">Decision insights <span class="muted small">· generated live from app usage</span></h2>
+          <a class="btn btn-sm" routerLink="/analytics">Open full analytics &amp; advice →</a>
+        </div>
+        @if (analytics(); as a) {
+          <div class="grid-2">
+            <div>
+              <div class="advice-list">
+                @for (adv of topAdvice(); track adv.id) {
+                  <div class="advice" [class]="'advice advice-' + adv.severity">
+                    <div class="advice-head">
+                      <span [class]="'badge severity-' + adv.severity">{{ adv.severity }}</span>
+                      <span class="advice-title">{{ adv.title }}</span>
+                    </div>
+                    <p class="advice-rec">{{ adv.recommendation }}</p>
+                    <div class="advice-foot">
+                      <span class="muted small">{{ adv.metric }}</span>
+                      @if (adv.actionPath) {
+                        <a class="btn btn-sm" [routerLink]="adv.actionPath" [queryParams]="adv.actionQuery">{{ adv.actionLabel }} →</a>
+                      }
+                    </div>
+                  </div>
+                } @empty {
+                  <p class="muted small" style="margin: 0">No warnings — all monitored signals look healthy.</p>
+                }
+              </div>
+            </div>
+            <div>
+              <h3 class="sub-h">Signups <span class="muted small">· last 30 days</span></h3>
+              <app-admin-line-chart [points]="signupSpark()" [height]="130" ariaLabel="Daily signups last 30 days" />
+              <h3 class="sub-h">Invoices issued <span class="muted small">· last 30 days</span></h3>
+              <app-admin-line-chart [points]="invoiceSpark()" color="#60a5fa" [height]="110" [compact]="true" ariaLabel="Daily invoices last 30 days" />
+            </div>
+          </div>
+        } @else {
+          <p class="muted small" style="margin: 0">Loading live insights…</p>
+        }
       </div>
 
       <div class="grid-2">
@@ -220,12 +261,12 @@ import { AcquisitionInfo, AdminOverview, AdminUser, BreakerView } from '../../co
                   <tr><th>Method</th><th class="num">Payments</th><th class="num">Reversals</th><th class="num">Net collected</th></tr>
                 </thead>
                 <tbody>
-                  @for (m of d.paymentsByMethod; track m.method) {
+                  @for (m of d.paymentsByMethod; track m.method + (m.currency || 'NGN')) {
                     <tr>
-                      <td>{{ methodLabel(m.method) }}</td>
+                      <td>{{ methodLabel(m.method) }} <span class="badge badge-grey">{{ m.currency || 'NGN' }}</span></td>
                       <td class="num">{{ m.payments }}</td>
                       <td class="num">{{ m.reversals }}</td>
-                      <td class="num">{{ money(m.netMinor) }}</td>
+                      <td class="num">{{ money(m.netMinor, m.currency || 'NGN') }}</td>
                     </tr>
                   } @empty {
                     <tr><td colspan="4" class="empty">No payments recorded yet.</td></tr>
@@ -278,6 +319,37 @@ import { AcquisitionInfo, AdminOverview, AdminUser, BreakerView } from '../../co
               </table>
             </div>
             <p class="hint" style="margin-top: 10px">{{ d.revenue.note }}</p>
+          </div>
+
+          <!-- ============ Collections by currency ============ -->
+          <div class="card">
+            <h2>Collections by currency</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Currency</th><th class="num">Invoices</th><th class="num">Billed</th><th class="num">Collected</th><th class="num">Outstanding</th></tr>
+                </thead>
+                <tbody>
+                  @for (c of d.invoices.byCurrency || []; track c.currency) {
+                    <tr>
+                      <td><span class="badge badge-grey">{{ c.currency }}</span></td>
+                      <td class="num">{{ c.total }}</td>
+                      <td class="num">{{ money(c.totalBilledMinor, c.currency) }}</td>
+                      <td class="num">{{ money(c.totalCollectedMinor, c.currency) }}</td>
+                      <td class="num">{{ money(c.outstandingMinor, c.currency) }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="5" class="empty">No finalized invoices yet.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="hint" style="margin-top: 8px">
+              Top stat cards show the NGN bucket. Online payments: NGN {{ money(d.onlinePayments.netMinor) }}
+              @for (o of d.onlinePayments.byCurrency || []; track o.currency) {
+                @if (o.currency !== 'NGN') { · {{ o.currency }} {{ money(o.netMinor, o.currency) }} }
+              }
+            </p>
           </div>
 
           <!-- ============ Team & locations ============ -->
@@ -471,8 +543,12 @@ export class AdminOverviewPage implements OnInit, OnDestroy {
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly data = signal<AdminOverview | null>(null);
+  readonly analytics = signal<AdminAnalytics | null>(null);
   readonly loading = signal(true);
   readonly error = signal('');
+  readonly topAdvice = computed(() => (this.analytics()?.advice || []).slice(0, 4));
+  readonly signupSpark = computed(() => (this.analytics()?.trends.daily || []).map((d) => ({ label: d.date.slice(5), value: d.signups })));
+  readonly invoiceSpark = computed(() => (this.analytics()?.trends.daily || []).map((d) => ({ label: d.date.slice(5), value: d.invoices })));
 
   ngOnInit(): void {
     this.load();
@@ -493,6 +569,7 @@ export class AdminOverviewPage implements OnInit, OnDestroy {
       this.loading.set(true);
       this.error.set('');
     }
+    this.loadAnalytics(silent);
     this.api.overview().subscribe({
       next: (d) => {
         this.data.set(d);
@@ -503,6 +580,15 @@ export class AdminOverviewPage implements OnInit, OnDestroy {
         // Silent refreshes keep the last good snapshot on screen instead of flashing an error card.
         if (!silent || !this.data()) this.error.set(apiErrorMessage(err, 'Could not load the overview.'));
         this.loading.set(false);
+      },
+    });
+  }
+
+  private loadAnalytics(silent = false): void {
+    this.api.analytics(30).subscribe({
+      next: (a) => this.analytics.set(a),
+      error: () => {
+        if (!silent) this.analytics.set(null);
       },
     });
   }

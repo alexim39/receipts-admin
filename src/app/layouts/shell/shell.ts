@@ -19,12 +19,15 @@ import { AdminAuthService } from '../../core/auth.service';
         </div>
 
         <a class="nav-link" routerLink="/overview" routerLinkActive="active"><span class="nav-ico">▦</span> Overview</a>
+        <a class="nav-link" routerLink="/analytics" routerLinkActive="active"><span class="nav-ico">📈</span> Analytics &amp; advice</a>
         <a class="nav-link" routerLink="/users" routerLinkActive="active"><span class="nav-ico">👥</span> Users</a>
         <a class="nav-link" routerLink="/invoices" routerLinkActive="active"><span class="nav-ico">🧾</span> Invoices</a>
+        <a class="nav-link" routerLink="/billing" routerLinkActive="active"><span class="nav-ico">💼</span> Billing &amp; payouts</a>
         <a class="nav-link" routerLink="/payments" routerLinkActive="active"><span class="nav-ico">💳</span> Payments</a>
         <a class="nav-link" routerLink="/app-installs" routerLinkActive="active"><span class="nav-ico">📲</span> App installs</a>
         <a class="nav-link" routerLink="/audit" routerLinkActive="active"><span class="nav-ico">📝</span> Audit log</a>
         <a class="nav-link" routerLink="/system" routerLinkActive="active"><span class="nav-ico">🛠️</span> Webhooks &amp; jobs</a>
+        <a class="nav-link" routerLink="/platform" routerLinkActive="active"><span class="nav-ico">⚙️</span> Platform</a>
 
         <div class="side-foot">
           <div>

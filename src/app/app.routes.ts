@@ -19,6 +19,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/overview/overview').then((m) => m.AdminOverviewPage),
       },
       {
+        path: 'analytics',
+        title: 'Analytics & advice · Receipts.online Admin',
+        loadComponent: () => import('./features/analytics/analytics').then((m) => m.AdminAnalyticsPage),
+      },
+      {
         path: 'users',
         title: 'Users · Receipts.online Admin',
         loadComponent: () => import('./features/users/users').then((m) => m.AdminUsersPage),
@@ -32,6 +37,21 @@ export const routes: Routes = [
         path: 'invoices',
         title: 'Invoices · Receipts.online Admin',
         loadComponent: () => import('./features/invoices/invoices').then((m) => m.AdminInvoicesPage),
+      },
+      {
+        path: 'invoices/:id',
+        title: 'Invoice · Receipts.online Admin',
+        loadComponent: () => import('./features/invoices/invoice-detail').then((m) => m.AdminInvoiceDetailPage),
+      },
+      {
+        path: 'billing',
+        title: 'Billing & payouts · Receipts.online Admin',
+        loadComponent: () => import('./features/billing/billing').then((m) => m.AdminBillingPage),
+      },
+      {
+        path: 'platform',
+        title: 'Platform configuration · Receipts.online Admin',
+        loadComponent: () => import('./features/platform/platform').then((m) => m.AdminPlatformPage),
       },
       {
         path: 'payments',

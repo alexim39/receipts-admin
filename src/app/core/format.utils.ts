@@ -81,6 +81,18 @@ export function paymentMethodLabel(method: PaymentMethod | string | undefined): 
   }
 }
 
+/** Human label for who issued a receipt/invoice (internal admin value). */
+export function teamRoleLabel(role: string | null | undefined): string {
+  switch (role) {
+    case 'receptionist':
+      return 'Receptionist';
+    case 'owner':
+      return 'Owner';
+    default:
+      return role || '—';
+  }
+}
+
 export function feePercent(bps: number): string {
   const pct = (Number(bps) || 0) / 100;
   if (!Number.isFinite(pct) || pct <= 0) return '0%';

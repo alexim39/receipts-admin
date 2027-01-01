@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AdminApiService } from '../../core/api.service';
-import { apiErrorMessage, formatDate, formatMoney, statusBadgeClass, statusLabel } from '../../core/format.utils';
+import { apiErrorMessage, formatDate, formatMoney, statusBadgeClass, statusLabel, teamRoleLabel } from '../../core/format.utils';
 import { AdminInvoiceRow } from '../../core/models';
 
 @Component({
@@ -14,7 +14,7 @@ import { AdminInvoiceRow } from '../../core/models';
     <div class="topbar">
       <div>
         <h1>Invoices</h1>
-        <p class="sub">{{ total() }} invoice{{ total() === 1 ? '' : 's' }} and receipts across all accounts.</p>
+        <p class="sub">{{ total() }} invoice{{ total() === 1 ? '' : 's' }} and receipt{{ total() === 1 ? '' : 's' }} across all accounts.</p>
       </div>
     </div>
 
@@ -24,7 +24,7 @@ import { AdminInvoiceRow } from '../../core/models';
           class="input"
           name="q"
           type="search"
-          placeholder="Search number or customer…"
+          placeholder="Search number, customer, branch or issuer…"
           aria-label="Search invoices"
           [ngModel]="searchInput()"
           (ngModelChange)="searchInput.set($event)"
@@ -48,6 +48,7 @@ import { AdminInvoiceRow } from '../../core/models';
             <tr>
               <th>Number</th>
               <th>Customer</th>
+              <th>Branch / Issued by</th>
               <th>Owner</th>
               <th>Business</th>
               <th class="num">Total</th>
@@ -58,7 +59,7 @@ import { AdminInvoiceRow } from '../../core/models';
           </thead>
           <tbody>
             @if (loading()) {
-              <tr><td colspan="8" class="empty">Loading invoices…</td></tr>
+              <tr><td colspan="9" class="empty">Loading invoices…</td></tr>
             } @else {
               @for (i of items(); track i.id) {
                 <tr>
@@ -67,6 +68,12 @@ import { AdminInvoiceRow } from '../../core/models';
                     @if (i.isDeleted) { <span class="badge badge-red">deleted</span> }
                   </td>
                   <td>{{ i.customerName || '—' }}</td>
+                  <td>
+                    {{ i.locationName || '—' }}
+                    @if (i.issuedBy) {
+                      <div class="muted small">{{ i.issuedBy.fullName }} · {{ roleText(i.issuedBy.role) }}</div>
+                    }
+                  </td>
                   <td>
                     @if (i.ownerId) {
                       <a [routerLink]="['/users', i.ownerId]">{{ i.ownerName || '—' }}</a>
@@ -82,7 +89,7 @@ import { AdminInvoiceRow } from '../../core/models';
                   <td class="num">{{ date(i.finalizedAt) }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="8" class="empty">No invoices match this filter.</td></tr>
+                <tr><td colspan="9" class="empty">No invoices match this filter.</td></tr>
               }
             }
           </tbody>
@@ -161,5 +168,9 @@ export class AdminInvoicesPage implements OnInit {
 
   statusText(status: string | undefined): string {
     return statusLabel(status);
+  }
+
+  roleText(role: string | null | undefined): string {
+    return teamRoleLabel(role);
   }
 }

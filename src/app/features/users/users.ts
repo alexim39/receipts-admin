@@ -22,7 +22,7 @@ import { AcquisitionInfo, AdminUser } from '../../core/models';
     <div class="topbar">
       <div>
         <h1>Users</h1>
-        <p class="sub">{{ total() }} account{{ total() === 1 ? '' : 's' }} on Receipts.online.</p>
+        <p class="sub">{{ total() }} owner account{{ total() === 1 ? '' : 's' }} on Receipts.online · staff logins appear under their owner’s Team &amp; locations.</p>
       </div>
     </div>
 
@@ -46,6 +46,13 @@ import { AcquisitionInfo, AdminUser } from '../../core/models';
           <option value="business">Business</option>
           <option value="trial-used">Trial used</option>
         </select>
+        <select class="select" name="team" aria-label="Filter by team usage" [ngModel]="teamInput()" (ngModelChange)="teamInput.set($event)">
+          <option value="">All team usage</option>
+          <option value="using">Using team</option>
+          <option value="staff">Has staff</option>
+          <option value="locations">Has locations</option>
+          <option value="none">No team setup</option>
+        </select>
         <button class="btn btn-primary" type="submit">Search</button>
       </form>
 
@@ -60,6 +67,7 @@ import { AcquisitionInfo, AdminUser } from '../../core/models';
               <th>User</th>
               <th>Plan</th>
               <th>Business</th>
+              <th>Team</th>
               <th>Came from</th>
               <th class="num">Invoices</th>
               <th class="num">Billed</th>
@@ -68,7 +76,7 @@ import { AcquisitionInfo, AdminUser } from '../../core/models';
           </thead>
           <tbody>
             @if (loading()) {
-              <tr><td colspan="7" class="empty">Loading users…</td></tr>
+              <tr><td colspan="8" class="empty">Loading users…</td></tr>
             } @else {
               @for (u of items(); track u.id) {
                 <tr>
@@ -91,6 +99,23 @@ import { AcquisitionInfo, AdminUser } from '../../core/models';
                   </td>
                   <td>{{ u.businessName || '—' }}</td>
                   <td>
+                    @if (u.staffCount || u.locationCount) {
+                      <span class="badge badge-green">
+                        {{ u.staffCount || 0 }} staff · {{ u.locationCount || 0 }} location{{ u.locationCount === 1 ? '' : 's' }}
+                      </span>
+                      @if ((u.staffCount || 0) > 0) {
+                        <div class="muted small">{{ u.activeStaffCount || 0 }} active staff</div>
+                      }
+                      @if (!u.teamAccess) {
+                        <div class="muted small">team access lapsed</div>
+                      }
+                    } @else if (u.teamAccess) {
+                      <span class="muted small">Team available</span>
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                  <td>
                     <span [class]="acqClass(u.acquisition)" [title]="acqLabel(u.acquisition)">{{ acqLabel(u.acquisition) }}</span>
                   </td>
                   <td class="num">{{ u.invoiceCount ?? 0 }}</td>
@@ -98,7 +123,7 @@ import { AcquisitionInfo, AdminUser } from '../../core/models';
                   <td class="num">{{ date(u.createdAt) }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="7" class="empty">No users match this search.</td></tr>
+                <tr><td colspan="8" class="empty">No users match this search.</td></tr>
               }
             }
           </tbody>
@@ -128,9 +153,11 @@ export class AdminUsersPage implements OnInit {
   /** Applied filters (used for requests). */
   readonly q = signal('');
   readonly plan = signal('');
+  readonly team = signal('');
   /** Inputs bound to the form. */
   readonly searchInput = signal('');
   readonly planInput = signal('');
+  readonly teamInput = signal('');
 
   ngOnInit(): void {
     this.load(1);
@@ -139,7 +166,7 @@ export class AdminUsersPage implements OnInit {
   load(page = 1): void {
     this.loading.set(true);
     this.error.set('');
-    this.api.users({ q: this.q(), plan: this.plan(), page, limit: 20 }).subscribe({
+    this.api.users({ q: this.q(), plan: this.plan(), team: this.team(), page, limit: 20 }).subscribe({
       next: (res) => {
         this.items.set(res.items);
         this.total.set(res.total);
@@ -157,6 +184,7 @@ export class AdminUsersPage implements OnInit {
   applyFilter(): void {
     this.q.set(this.searchInput().trim());
     this.plan.set(this.planInput());
+    this.team.set(this.teamInput());
     this.load(1);
   }
 

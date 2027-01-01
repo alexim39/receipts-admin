@@ -19,6 +19,7 @@ import {
   Paginated,
   PlanId,
   PlanPeriod,
+  TeamAuditRow,
   WebhookEventRow,
 } from './models';
 
@@ -67,7 +68,7 @@ export class AdminApiService {
     return this.http.get<AppInstallsStats>(`${this.base}/admin/app-installs`, { params: toParams({ days }) });
   }
 
-  users(query: { q?: string; plan?: string; page?: number; limit?: number }): Observable<Paginated<AdminUser>> {
+  users(query: { q?: string; plan?: string; team?: string; page?: number; limit?: number }): Observable<Paginated<AdminUser>> {
     return this.http.get<Paginated<AdminUser>>(`${this.base}/admin/users`, { params: toParams(query) });
   }
 
@@ -102,6 +103,11 @@ export class AdminApiService {
   /** Money / ownership audit trail: who, when, how much, before/after balances. */
   moneyAudit(query: { page?: number; limit?: number; action?: string } = {}): Observable<Paginated<MoneyAuditRow>> {
     return this.http.get<Paginated<MoneyAuditRow>>(`${this.base}/admin/audit/money`, { params: toParams(query) });
+  }
+
+  /** Team & locations activity trail (owner-issued location and staff changes, including generated login emails). */
+  teamAudit(query: { page?: number; limit?: number; action?: string } = {}): Observable<Paginated<TeamAuditRow>> {
+    return this.http.get<Paginated<TeamAuditRow>>(`${this.base}/admin/audit/team`, { params: toParams(query) });
   }
 
   /** Paystack webhook inbox (failed events are retried by the hourly reconcile job). */
